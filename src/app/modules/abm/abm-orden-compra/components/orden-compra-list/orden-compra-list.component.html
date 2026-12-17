@@ -99,6 +99,8 @@
                             (click)="editOrdenCompra(element)">
                             <mat-icon class="text-primary" svgIcon="heroicons_outline:pencil"></mat-icon>
                         </button>
+                    </ng-container>
+                    <ng-container *ngIf="element.estado === 'PENDIENTE' || element.estado === 'EN_PROCESO' || element.estado === 'FINALIZADA'">
                         <button mat-icon-button matTooltip="Asignar Stock"
                             (click)="asignarStock(element)">
                             <mat-icon class="text-blue-600" svgIcon="heroicons_outline:cube"></mat-icon>
