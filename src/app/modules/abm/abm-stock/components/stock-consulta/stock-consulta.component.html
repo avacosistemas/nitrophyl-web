@@ -108,8 +108,17 @@
 
           <ng-container matColumnDef="acciones">
             <th mat-header-cell *matHeaderCellDef class="text-center"></th>
-            <td mat-cell *matCellDef="let element" class="text-center">
-              <button type="button" mat-icon-button color="primary" (click)="verMovimientos(element)" matTooltip="Ver Movimientos">
+            <td mat-cell *matCellDef="let element" class="text-center whitespace-nowrap">
+              <button type="button" mat-icon-button color="primary" aria-label="Ingresar stock"
+                (click)="abrirMovimiento(element, 'INGRESO')" matTooltip="Ingresar stock">
+                <mat-icon>add_circle_outline</mat-icon>
+              </button>
+              <button type="button" mat-icon-button color="warn" aria-label="Descontar stock"
+                (click)="abrirMovimiento(element, 'EGRESO')" matTooltip="Descontar stock">
+                <mat-icon>remove_circle_outline</mat-icon>
+              </button>
+              <button type="button" mat-icon-button color="primary" aria-label="Ver movimientos"
+                (click)="verMovimientos(element)" matTooltip="Ver movimientos">
                 <mat-icon>history</mat-icon>
               </button>
             </td>

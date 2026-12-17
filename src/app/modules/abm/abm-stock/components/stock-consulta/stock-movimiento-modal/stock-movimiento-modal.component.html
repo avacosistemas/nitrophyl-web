@@ -1,0 +1,94 @@
+<h2 mat-dialog-title class="font-bold">{{ title }}</h2>
+
+<div mat-dialog-content class="flex flex-col gap-4">
+  <div class="rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm">
+    <div class="font-bold text-primary">{{ data.pieza.codigo }} · {{ data.pieza.denominacion }}</div>
+    <div class="mt-1 text-xs text-gray-600">
+      Stock físico: {{ data.pieza.stockFisico }}
+      <span class="mx-1">|</span>
+      Reservado: {{ data.pieza.stockReservado }}
+    </div>
+  </div>
+
+  <form [formGroup]="form" class="flex flex-col gap-3">
+    <mat-form-field *ngIf="isIngreso" appearance="outline" class="w-full">
+      <mat-label>Cantidad</mat-label>
+      <input matInput type="number" formControlName="cantidad" min="1" step="1" autofocus />
+      <mat-error *ngIf="form.get('cantidad')?.hasError('required')">La cantidad es obligatoria</mat-error>
+      <mat-error *ngIf="form.get('cantidad')?.hasError('min') || form.get('cantidad')?.hasError('pattern')">
+        Ingrese una cantidad entera mayor que cero
+      </mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="w-full">
+      <mat-label>Tipo de movimiento</mat-label>
+      <mat-select formControlName="origen">
+        <mat-option *ngFor="let option of originOptions" [value]="option.value">
+          {{ option.label }}
+        </mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field *ngIf="isIngreso" appearance="outline" class="w-full">
+      <mat-label>Lotes de origen</mat-label>
+      <mat-select formControlName="idLotesOrigen" multiple [disabled]="lotesLoading || lotes.length === 0">
+        <mat-option *ngFor="let lote of lotes" [value]="lote.id">{{ lote.nroLote }}</mat-option>
+      </mat-select>
+      <mat-hint>Opcional. Si no selecciona un lote, el ingreso se registrará sin lote asociado.</mat-hint>
+    </mat-form-field>
+
+    <section *ngIf="isEgreso" class="flex flex-col gap-3 rounded-lg border border-gray-200 p-3">
+      <div class="flex items-center justify-between text-sm">
+        <span class="font-medium">Stock disponible total</span>
+        <strong>{{ totalDisponible }}</strong>
+      </div>
+      <div *ngIf="stockLoading" class="flex items-center gap-2 text-xs text-gray-500">
+        <mat-progress-spinner mode="indeterminate" diameter="18"></mat-progress-spinner>
+        Cargando disponibilidad por lote...
+      </div>
+      <p *ngIf="stockError" class="text-xs text-amber-700">{{ stockError }}</p>
+      <div *ngIf="!stockLoading && !stockError && lotesDisponibles.length > 0" class="flex flex-col gap-2">
+        <div class="text-xs text-gray-600">Indique cuánto descontar de cada lote.</div>
+        <div *ngFor="let lote of lotesDisponibles; let i = index" class="grid grid-cols-2 items-center gap-3 border-t border-gray-100 pt-2">
+          <div class="min-w-0">
+            <div class="truncate text-sm font-medium">{{ lote.firmaLotes || 'Sin lote identificado' }}</div>
+            <div class="text-xs text-gray-500">Disponible: {{ lote.stockDisponible }}</div>
+          </div>
+          <mat-form-field appearance="outline" class="w-full">
+            <mat-label>A descontar</mat-label>
+            <input matInput type="number" min="0" step="1" [max]="lote.stockDisponible" [formControl]="asignaciones.at(i)" />
+            <mat-error *ngIf="asignaciones.at(i).hasError('max')">Supera el disponible del lote</mat-error>
+            <mat-error *ngIf="asignaciones.at(i).hasError('pattern')">Use una cantidad entera</mat-error>
+          </mat-form-field>
+        </div>
+        <div class="flex justify-between text-sm">
+          <span>Total a descontar</span>
+          <strong>{{ totalAsignado }}</strong>
+        </div>
+      </div>
+    </section>
+    <div *ngIf="isIngreso && lotesLoading" class="flex items-center gap-2 text-xs text-gray-500">
+      <mat-progress-spinner mode="indeterminate" diameter="18"></mat-progress-spinner>
+      Cargando lotes compatibles...
+    </div>
+    <p *ngIf="isIngreso && lotesError" class="text-xs text-amber-700">{{ lotesError }}</p>
+
+    <mat-form-field appearance="outline" class="w-full">
+      <mat-label>{{ motivoLabel }}</mat-label>
+      <textarea matInput formControlName="motivo" rows="3" maxlength="255"
+        [placeholder]="isIngreso ? 'Describa por qué ingresa el stock' : 'Describa por qué descuenta el stock'"></textarea>
+      <mat-hint align="end">{{ form.get('motivo')?.value?.length || 0 }}/255</mat-hint>
+      <mat-error *ngIf="form.get('motivo')?.hasError('required')">El motivo es obligatorio</mat-error>
+      <mat-error *ngIf="form.get('motivo')?.hasError('maxlength')">El motivo admite hasta 255 caracteres</mat-error>
+    </mat-form-field>
+  </form>
+
+</div>
+
+<div mat-dialog-actions align="end" class="gap-2 px-6 pb-4">
+  <button mat-button type="button" (click)="cancelar()">Cancelar</button>
+  <button mat-flat-button [color]="isIngreso ? 'primary' : 'warn'" type="button"
+    [disabled]="form.invalid || (isEgreso && !egresoValido)" (click)="confirmar()">
+    {{ isIngreso ? 'Registrar ingreso' : 'Registrar egreso' }}
+  </button>
+</div>

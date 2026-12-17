@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { MatTableDataSource } from '@angular/material/table';
 import { MatPaginator } from '@angular/material/paginator';
 import { MatSort } from '@angular/material/sort';
+import { MatDialog } from '@angular/material/dialog';
 import { Subject, merge, of, Observable } from 'rxjs';
 import { startWith, switchMap, map, catchError, takeUntil } from 'rxjs/operators';
 import { StockService } from '../../stock.service';
@@ -12,6 +13,8 @@ import { FormulasService } from 'app/modules/abm/abm-formula/formulas.service';
 import { IFormula } from 'app/modules/abm/abm-formula/formula.interface';
 import { NotificationService } from 'app/shared/services/notification.service';
 import { TableDataService } from 'app/shared/services/table-data.service';
+import { StockMovimientoModalComponent, StockMovementDirection } from './stock-movimiento-modal/stock-movimiento-modal.component';
+import moment from 'moment';
 
 @Component({
   selector: 'app-stock-consulta',
@@ -55,7 +58,8 @@ export class StockConsultaComponent implements OnInit, AfterViewInit, OnDestroy 
     private _stockService: StockService,
     private _formulasService: FormulasService,
     private _notificationService: NotificationService,
-    private _tableDataService: TableDataService
+    private _tableDataService: TableDataService,
+    private _dialog: MatDialog
   ) {
     this.searchForm = this._fb.group({
       codigo: [''],
@@ -161,9 +165,62 @@ export class StockConsultaComponent implements OnInit, AfterViewInit, OnDestroy 
   verMovimientos(element: IStockPieza): void {
     this._router.navigate(['/stock/movimientos'], {
       queryParams: {
-        idPieza: element.id,
+        idPieza: element.idPieza,
         piezaNombre: element.denominacion,
       },
+    });
+  }
+
+  abrirMovimiento(element: IStockPieza, direction: StockMovementDirection): void {
+    const dialogRef = this._dialog.open(StockMovimientoModalComponent, {
+      width: '520px',
+      maxWidth: '95vw',
+      autoFocus: false,
+      data: { direction, pieza: element },
+    });
+
+    dialogRef.afterClosed().subscribe(movimiento => {
+      if (!movimiento) return;
+
+      if (direction === 'INGRESO') {
+        this._stockService.registrarIngresoManual({
+          idPieza: movimiento.idPieza,
+          cantidad: movimiento.cantidad,
+          fecha: moment().format('DD/MM/YYYY'),
+          observacion: movimiento.motivo,
+          origen: movimiento.origen,
+          idLotesOrigen: movimiento.idLotesOrigen,
+        }).subscribe({
+          next: () => {
+            this._notificationService.showSuccess('Ingreso de stock registrado correctamente.');
+            this.search();
+          },
+          error: err => {
+            this._notificationService.showError(
+              err?.error?.error || err?.error?.message || 'No se pudo registrar el ingreso de stock.'
+            );
+          },
+        });
+        return;
+      }
+
+      this._stockService.registrarEgresoManual({
+        idPieza: movimiento.idPieza,
+        cantidad: movimiento.cantidad,
+        fecha: moment().format('DD/MM/YYYY'),
+        observacion: movimiento.motivo,
+        asignaciones: movimiento.asignaciones,
+      }).subscribe({
+        next: () => {
+          this._notificationService.showSuccess('Egreso de stock registrado correctamente.');
+          this.search();
+        },
+        error: err => {
+          this._notificationService.showError(
+            err?.error?.error || err?.error?.message || 'No se pudo registrar el egreso de stock.'
+          );
+        },
+      });
     });
   }
 

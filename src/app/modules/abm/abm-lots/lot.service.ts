@@ -149,6 +149,12 @@ export class LotService {
     return this.http.get<ILotResponseAutocomplete>(url);
   }
 
+  getLotesByFormula(idFormula: number): Observable<ILotResponseAutocomplete> {
+    return this.http.get<ILotResponseAutocomplete>(`${this._url}/formula`, {
+      params: new HttpParams().set('idFormula', idFormula.toString()),
+    });
+  }
+
   getInformeCalidad(idCliente: number, idLote: string, observacionesInforme: string = ''): Observable<any> {
     const params = new HttpParams()
       .set('idCliente', idCliente)

@@ -26,11 +26,12 @@ export class StockMovimientosComponent implements OnInit, AfterViewInit, OnDestr
 
   isLoading = true;
   dataSource = new MatTableDataSource<IStockMovimiento>([]);
-  displayedColumns: string[] = ['fecha', 'piezaNombre', 'cantidad', 'observacion', 'origen'];
+  displayedColumns: string[] = ['fecha', 'piezaNombre', 'formula', 'cantidad', 'observacion', 'origen'];
   totalReg = 0;
 
   searchForm: FormGroup;
   filteredPiezas$?: Observable<any[]>;
+  tiposMovimiento: string[] = [];
 
   breadcrumbs = [
     { title: 'Producción', route: [], condition: true },
@@ -51,11 +52,16 @@ export class StockMovimientosComponent implements OnInit, AfterViewInit, OnDestr
       fechaDesde: [null],
       fechaHasta: [null],
       pieza: [null],
+      tipoMovimiento: [null],
     });
   }
 
   ngOnInit(): void {
     this.setupPiezasAutocomplete();
+    this._stockService.getTiposMovimientoStock().pipe(takeUntil(this._destroying$)).subscribe({
+      next: response => this.tiposMovimiento = response?.data || [],
+      error: () => this._notificationService.showError('No se pudieron cargar los tipos de movimiento.'),
+    });
 
     this._route.queryParams.pipe(takeUntil(this._destroying$)).subscribe((params) => {
       if (params['idPieza']) {
@@ -123,7 +129,8 @@ export class StockMovimientosComponent implements OnInit, AfterViewInit, OnDestr
 
   displayPiezaFn(pieza: any): string {
     if (!pieza) return '';
-    return pieza.denominacion || pieza.nombre || '';
+    const denominacion = pieza.denominacion || pieza.nombre || '';
+    return pieza.formula ? `${denominacion} (${pieza.formula})` : denominacion;
   }
 
   clearPiezaInput(): void {
@@ -131,8 +138,18 @@ export class StockMovimientosComponent implements OnInit, AfterViewInit, OnDestr
   }
 
   formatOrigen(origen: string): string {
-    if (!origen) return '';
-    return origen.replace(/_/g, ' ');
+    const etiquetas: { [key: string]: string } = {
+      INGRESO_MANUAL: 'Ingreso manual',
+      PRODUCCION: 'Producción',
+      RESERVA_PEDIDO: 'Reserva de pedido',
+      ENTREGA_PEDIDO: 'Entrega de pedido',
+      AJUSTE: 'Ajuste',
+      CANCELACION_RESERVA: 'Cancelación de reserva',
+      DEVOLUCION_CLIENTE: 'Devolución de cliente',
+      CANCELACION_ENTREGA: 'Cancelación de entrega',
+      FACTURACION: 'Facturación',
+    };
+    return origen ? etiquetas[origen] || origen.replace(/_/g, ' ') : '';
   }
 
   search(): void {
@@ -147,6 +164,7 @@ export class StockMovimientosComponent implements OnInit, AfterViewInit, OnDestr
       fechaDesde: null,
       fechaHasta: null,
       pieza: null,
+      tipoMovimiento: null,
     });
     this.search();
   }
@@ -175,6 +193,7 @@ export class StockMovimientosComponent implements OnInit, AfterViewInit, OnDestr
       fechaDesde: fechaDesdeStr,
       fechaHasta: fechaHastaStr,
       idPieza: idPiezaSelected,
+      origen: formValues.tipoMovimiento || null,
     };
   }
 }

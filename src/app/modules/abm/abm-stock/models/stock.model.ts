@@ -6,6 +6,8 @@ export interface IStockPieza {
   tipo: string;
   material: string;
   formula: string;
+  idPieza: number;
+  idFormula: number;
   stockFisico: number;
   stockReservado: number;
 }
@@ -13,24 +15,49 @@ export interface IStockPieza {
 export interface IStockPiezaResponse {
   status: string;
   data: {
-    page: IStockPieza[];
+    list: IStockPieza[];
     totalReg: number;
+    pageSize: number | null;
+    page: number | null;
   };
 }
 
 export interface IStockMovimiento {
   id: number;
   piezaNombre: string;
+  formula: string;
   cantidad: number;
   fecha: string;
   observacion: string;
   origen: string;
+  direccion: 'INGRESO' | 'EGRESO';
 }
 
 export interface IStockMovimientoResponse {
   status: string;
   data: {
-    page: IStockMovimiento[];
+    list: IStockMovimiento[];
     totalReg: number;
+    pageSize: number | null;
+    page: number | null;
   };
+}
+
+export interface IStockPiezaResumenResponse {
+  status: string;
+  data: {
+    idPieza: number;
+    stockFisico: number;
+    stockReservado: number;
+    stockDisponible: number;
+    grupos: IStockLoteDisponible[];
+  };
+}
+
+export interface IStockLoteDisponible {
+  id: number;
+  firmaLotes: string;
+  stockFisico: number;
+  stockReservado: number;
+  stockDisponible: number;
 }

@@ -4,6 +4,30 @@
   height: 100%;
 }
 
+.movement-filters-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+@media (min-width: 640px) {
+  .movement-filters-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 960px) {
+  .movement-filters-grid {
+    grid-template-columns: minmax(125px, 0.5fr) minmax(125px, 0.5fr) minmax(280px, 2fr) minmax(190px, 1.3fr);
+    align-items: start;
+  }
+
+  .movement-filter-date {
+    max-width: 150px;
+  }
+
+}
+
 ::ng-deep {
   .mat-sort-header-center {
     .mat-sort-header-container {

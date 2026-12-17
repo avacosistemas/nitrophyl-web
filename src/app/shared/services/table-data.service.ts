@@ -78,6 +78,14 @@ export class TableDataService {
             search = response.data.search ?? null;
         }
 
+        else if (response.data && typeof response.data === 'object' && Array.isArray(response.data.list)) {
+            items = response.data.list as T[];
+            total = response.data.totalReg ?? items.length;
+            pageIndex = response.data.pageIndex ?? response.data.page ?? 0;
+            pageSize = response.data.pageSize ?? fallbackPageSize;
+            search = response.data.search ?? null;
+        }
+
         else if (Array.isArray(response.page)) {
             items = response.page as T[];
             total = response.totalReg ?? items.length;

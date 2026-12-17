@@ -15,14 +15,16 @@ import { MatExpansionModule } from '@angular/material/expansion';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatDialogModule } from '@angular/material/dialog';
 
 import { HeaderSharedModule } from 'app/shared/header-shared.module';
 import { StockRoutingModule } from './stock-routing.module';
 import { StockConsultaComponent } from './components/stock-consulta/stock-consulta.component';
 import { StockMovimientosComponent } from './components/stock-movimientos/stock-movimientos.component';
+import { StockMovimientoModalComponent } from './components/stock-consulta/stock-movimiento-modal/stock-movimiento-modal.component';
 
 @NgModule({
-  declarations: [StockConsultaComponent, StockMovimientosComponent],
+  declarations: [StockConsultaComponent, StockMovimientosComponent, StockMovimientoModalComponent],
   imports: [
     CommonModule,
     ReactiveFormsModule,
@@ -41,6 +43,7 @@ import { StockMovimientosComponent } from './components/stock-movimientos/stock-
     MatDatepickerModule,
     MatNativeDateModule,
     MatTooltipModule,
+    MatDialogModule,
     HeaderSharedModule,
     StockRoutingModule,
   ],
