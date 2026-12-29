@@ -1,8 +1,8 @@
 import { Component, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
-import { from, Subject } from 'rxjs';
-import { concatMap, finalize, takeUntil, tap, toArray } from 'rxjs/operators';
+import { Subject } from 'rxjs';
+import { takeUntil } from 'rxjs/operators';
 import moment from 'moment';
 import { AbmOrdenCompraService } from '../../abm-orden-compra.service';
 import { NotificationService } from 'app/shared/services/notification.service';
@@ -118,13 +118,14 @@ export class OrdenCompraGestionItemsComponent implements OnInit, OnDestroy {
                     fechaCotizacion: d.fechaCotizacion ? moment(d.fechaCotizacion).format('DD/MM/YYYY') : '',
                     descuento: d.descuento,
                     observacion: d.observacion,
-                    batches: (d.entregasSolicitadas || []).filter((e: any) => e.estadoOrdenFabricacion !== 'CANCELADA').map((e: any) => ({
+                    stockAsignado: d.stockAsignado ?? 0,
+                    batches: (d.entregasSolicitadas || []).map((e: any) => ({
                         id: e.id,
-                        idOrdenFabricacion: e.idOrdenFabricacion,
                         cantidadSolicitada: e.cantidad,
+                        stockAsignado: e.stockAsignado ?? d.stockAsignado ?? 0,
                         fechaEntrega: moment(e.fechaEntregaSolicitada, 'YYYY-MM-DD').format('DD/MM/YYYY')
                     }))
-                })).filter((grupo: any) => grupo.batches.length > 0);
+                }));
                 this._cdr.detectChanges();
             },
             error: () => {
@@ -207,7 +208,7 @@ export class OrdenCompraGestionItemsComponent implements OnInit, OnDestroy {
             autoFocus: false,
             data: {
                 title: 'Cancelar Ítem Completo',
-                message: `¿Está seguro de que desea cancelar el ítem completo <strong>${grupo.denominacion}</strong> y sus órdenes de fabricación asociadas? Se liberarán sus reservas activas.`,
+                message: `¿Está seguro de que desea cancelar el ítem completo <strong>${grupo.denominacion}</strong> y todas sus entregas asociadas? Esta acción es destructiva.`,
                 icon: 'x-circle',
                 type: 'warning',
                 showConfirmButton: true,
@@ -225,10 +226,11 @@ export class OrdenCompraGestionItemsComponent implements OnInit, OnDestroy {
         dialogRef.afterClosed().subscribe(motivo => {
             if (motivo) {
                 if (grupo.id) {
-                    this._service.cancelarOrdenCompraDetalle(grupo.id, motivo).subscribe({
+                    this._service.deleteOrdenCompraDetalle(grupo.id).subscribe({
                         next: () => {
                             this._notification.showSuccess('Ítem cancelado correctamente');
-                            this.loadOrderData();
+                            this.piezasAgregadas.splice(index, 1);
+                            this._cdr.detectChanges();
                         },
                         error: (err) => {
                             this._notification.showError(err.error?.message || 'Error al cancelar el ítem');
@@ -262,40 +264,16 @@ export class OrdenCompraGestionItemsComponent implements OnInit, OnDestroy {
         });
 
         dialogRef.afterClosed().subscribe(result => {
-            if (!result || !result.asignaciones?.length) return;
-
-            let asignacionesCompletadas = 0;
-            this.isLoading = true;
-            from(result.asignaciones).pipe(
-                concatMap((asignacion: any) => this._service.asignarStock(asignacion.idOrdenFabricacion, {
-                    idPiezaStockLote: asignacion.idPiezaStockLote,
-                    cantidad: asignacion.cantidadAsignada,
-                    observaciones: result.observaciones
-                }).pipe(tap(() => asignacionesCompletadas++))),
-                toArray(),
-                finalize(() => {
-                    this.isLoading = false;
-                    this._cdr.detectChanges();
-                })
-            ).subscribe({
-                next: () => {
-                    this._notification.showSuccess(`Stock asignado con éxito (${result.totalAsignado} unidades distribuidas)`);
-                    this.loadOrderData();
-                },
-                error: (err) => {
-                    if (asignacionesCompletadas > 0) this.loadOrderData();
-                    const message = err.error?.message || 'Error al asignar stock.';
-                    this._notification.showError(asignacionesCompletadas > 0
-                        ? `Se aplicaron ${asignacionesCompletadas} asignaciones antes del error. ${message}`
-                        : message);
-                }
-            });
+            if (result) {
+                this._notification.showSuccess(`Stock asignado con éxito (${result.totalAsignado} unidades distribuidas)`);
+                this._cdr.detectChanges();
+            }
         });
     }
 
     cambiarCantidadEntrega(grupo: any, batch: any): void {
         const dialogRef = this._dialog.open(GenericModalComponent, {
-            width: '480px',
+            width: '540px',
             autoFocus: false,
             data: {
                 title: 'Cambiar Cantidad',
@@ -312,20 +290,70 @@ export class OrdenCompraGestionItemsComponent implements OnInit, OnDestroy {
 
         dialogRef.afterClosed().subscribe(result => {
             if (result) {
-                if (batch.id) {
-                    this._service.modificarCantidadPedido(batch.id, result.nuevaCantidad, result.motivo).subscribe({
-                        next: () => {
-                            this._notification.showSuccess('Cantidad actualizada correctamente');
-                            this.loadOrderData();
-                        },
-                        error: (err) => {
-                            this._notification.showError(err.error?.message || 'Error al actualizar la cantidad');
+                const nuevaCantidad = Number(result.nuevaCantidad);
+                const cantidadActual = Number(batch.cantidadSolicitada ?? 0);
+                const cantidadAsignada = Number(batch.stockAsignado ?? 0);
+
+                if (nuevaCantidad < cantidadActual && nuevaCantidad < cantidadAsignada) {
+                    const confirmRef = this._dialog.open(GenericModalComponent, {
+                        width: '440px',
+                        autoFocus: false,
+                        data: {
+                            title: 'Advertencia',
+                            message: 'Las piezas sobrantes asignadas volverán al stock. ¿Desea continuar?',
+                            icon: 'exclamation',
+                            type: 'warning',
+                            showConfirmButton: true,
+                            confirmButtonText: 'Continuar',
+                            showCloseButton: true,
+                            cancelButtonText: 'Cancelar'
+                        }
+                    });
+
+                    confirmRef.afterClosed().subscribe(confirmed => {
+                        if (confirmed) {
+                            this.ejecutarCambioCantidad(batch, result);
                         }
                     });
                 } else {
-                    this._notification.showError('No se encontró el pedido de entrega.');
+                    this.ejecutarCambioCantidad(batch, result);
                 }
             }
         });
+    }
+
+    private ejecutarCambioCantidad(batch: any, result: any): void {
+        const prevCantidad = batch.cantidadSolicitada;
+        const prevStockAsignado = batch.stockAsignado;
+        const nuevaCantidad = Number(result.nuevaCantidad);
+
+        batch.cantidadSolicitada = nuevaCantidad;
+        if (batch.stockAsignado != null && nuevaCantidad < batch.stockAsignado) {
+            batch.stockAsignado = nuevaCantidad;
+        }
+
+        if (batch.id) {
+            const payload = {
+                id: batch.id,
+                cantidad: nuevaCantidad,
+                fechaEntregaSolicitada: moment(batch.fechaEntrega, 'DD/MM/YYYY').format('YYYY-MM-DD'),
+                motivo: result.motivo
+            };
+            this._service.updateOrdenCompraDetallePedido(batch.id, payload).subscribe({
+                next: () => {
+                    this._notification.showSuccess('Cantidad actualizada correctamente');
+                    this._cdr.detectChanges();
+                },
+                error: (err) => {
+                    batch.cantidadSolicitada = prevCantidad;
+                    batch.stockAsignado = prevStockAsignado;
+                    this._notification.showError(err.error?.message || 'Error al actualizar la cantidad');
+                    this._cdr.detectChanges();
+                }
+            });
+        } else {
+            this._notification.showSuccess('Cantidad actualizada correctamente');
+            this._cdr.detectChanges();
+        }
     }
 }

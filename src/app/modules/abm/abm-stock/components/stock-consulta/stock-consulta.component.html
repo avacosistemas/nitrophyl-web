@@ -102,7 +102,13 @@
           <ng-container matColumnDef="stockReservado">
             <th mat-header-cell *matHeaderCellDef mat-sort-header class="mat-sort-header-center text-center-cell">Stock Reservado</th>
             <td mat-cell *matCellDef="let element" class="text-center-cell font-medium">
-              {{ element.stockReservado }}
+              <button *ngIf="element.stockReservado > 0; else sinReserva" type="button"
+                class="text-primary font-semibold underline hover:opacity-80 cursor-pointer bg-transparent border-0 p-0"
+                matTooltip="Ver reservas de stock"
+                (click)="abrirReservas(element)">
+                {{ element.stockReservado }}
+              </button>
+              <ng-template #sinReserva>{{ element.stockReservado }}</ng-template>
             </td>
           </ng-container>
 

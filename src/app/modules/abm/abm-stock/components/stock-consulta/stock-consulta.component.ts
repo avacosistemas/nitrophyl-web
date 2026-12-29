@@ -14,6 +14,7 @@ import { IFormula } from 'app/modules/abm/abm-formula/formula.interface';
 import { NotificationService } from 'app/shared/services/notification.service';
 import { TableDataService } from 'app/shared/services/table-data.service';
 import { StockMovimientoModalComponent, StockMovementDirection } from './stock-movimiento-modal/stock-movimiento-modal.component';
+import { StockReservasModalComponent } from './stock-reservas-modal/stock-reservas-modal.component';
 import moment from 'moment';
 
 @Component({
@@ -168,6 +169,25 @@ export class StockConsultaComponent implements OnInit, AfterViewInit, OnDestroy 
         idPieza: element.idPieza,
         piezaNombre: element.denominacion,
       },
+    });
+  }
+
+  abrirReservas(element: IStockPieza): void {
+    if (!element.stockReservado || element.stockReservado <= 0) {
+      return;
+    }
+
+    const dialogRef = this._dialog.open(StockReservasModalComponent, {
+      width: '680px',
+      maxWidth: '95vw',
+      autoFocus: false,
+      data: { pieza: element },
+    });
+
+    dialogRef.afterClosed().subscribe((huboCambios) => {
+      if (huboCambios) {
+        this.search();
+      }
     });
   }
 

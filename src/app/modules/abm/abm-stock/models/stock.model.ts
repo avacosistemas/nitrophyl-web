@@ -61,3 +61,15 @@ export interface IStockLoteDisponible {
   stockReservado: number;
   stockDisponible: number;
 }
+
+export interface IStockReserva {
+  id: number;
+  cantidad: number;
+  ordenFabricacion: string;
+  lote: string;
+}
+
+export interface IStockReservasResponse {
+  status: string;
+  data: IStockReserva[];
+}

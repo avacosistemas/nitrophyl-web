@@ -30,17 +30,26 @@
                             </span>
                         </div>
 
-                        <div class="grid grid-cols-[100px_1fr] px-2 border-b pb-2">
+                        <div class="grid px-2 border-b pb-2"
+                            [ngClass]="(mode === 'asignar-stock' || mode === 'cambiar-cantidades') ? 'grid-cols-[120px_130px_1fr]' : 'grid-cols-[100px_1fr]'">
                             <span class="text-[10px] font-bold text-gray-500 uppercase">Cant. Solicitada</span>
+                            <span *ngIf="mode === 'asignar-stock' || mode === 'cambiar-cantidades'" class="text-[10px] font-bold text-gray-500 uppercase">
+                                {{ mode === 'asignar-stock' ? 'Stock Asignado' : 'Cantidad Asignada' }}
+                            </span>
                             <span class="text-[10px] font-bold text-gray-500 uppercase">Fecha Entrega</span>
                         </div>
 
                         <div class="space-y-1">
                             <div *ngFor="let batch of grupo.batches; let bi = index"
-                                class="grid grid-cols-[100px_1fr] items-center hover:bg-gray-50 p-2 rounded-xl transition-colors">
+                                class="grid items-center hover:bg-gray-50 p-2 rounded-xl transition-colors"
+                                [ngClass]="(mode === 'asignar-stock' || mode === 'cambiar-cantidades') ? 'grid-cols-[120px_130px_1fr]' : 'grid-cols-[100px_1fr]'">
 
                                 <div class="flex items-center px-2">
                                     <span class="font-black text-lg text-gray-800">{{ batch.cantidadSolicitada }}</span>
+                                </div>
+
+                                <div *ngIf="mode === 'asignar-stock' || mode === 'cambiar-cantidades'" class="flex items-center px-2">
+                                    <span class="font-black text-lg text-gray-800">{{ batch.stockAsignado }}</span>
                                 </div>
 
                                 <div class="flex items-center justify-between gap-4 px-2">

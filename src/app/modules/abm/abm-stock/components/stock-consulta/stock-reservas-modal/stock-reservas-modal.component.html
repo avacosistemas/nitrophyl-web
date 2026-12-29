@@ -1,0 +1,65 @@
+<h2 mat-dialog-title class="font-bold">Reservas de Stock</h2>
+
+<div mat-dialog-content class="flex flex-col gap-4">
+  <div class="rounded-xl border border-gray-200 bg-gray-50 p-4">
+    <div class="text-base font-bold text-primary">{{ data.pieza.codigo }} · {{ data.pieza.denominacion }}</div>
+    <div class="mt-2 text-sm text-gray-700 flex items-center gap-3">
+      <span>Stock físico: <strong class="text-base text-gray-900">{{ data.pieza.stockFisico }}</strong></span>
+      <span class="text-gray-300">|</span>
+      <span>Stock reservado: <strong class="text-base text-gray-900">{{ huboCambios ? totalReservadoGrilla : data.pieza.stockReservado }}</strong></span>
+    </div>
+  </div>
+
+  <div class="relative min-h-[160px]">
+    <div *ngIf="isLoading" class="flex flex-col items-center justify-center py-10 gap-2">
+      <mat-progress-spinner mode="indeterminate" color="primary" diameter="36"></mat-progress-spinner>
+      <span class="text-xs text-gray-500">Cargando reservas...</span>
+    </div>
+
+    <div *ngIf="!isLoading" class="border border-gray-200 rounded-xl overflow-hidden bg-white">
+      <table mat-table [dataSource]="dataSource" class="w-full">
+
+        <ng-container matColumnDef="cantidad">
+          <th mat-header-cell *matHeaderCellDef class="font-bold">Cantidad</th>
+          <td mat-cell *matCellDef="let row" class="font-bold text-gray-800">{{ row.cantidad }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="ordenFabricacion">
+          <th mat-header-cell *matHeaderCellDef class="font-bold">Orden de Fabricación</th>
+          <td mat-cell *matCellDef="let row" class="font-medium">{{ row.ordenFabricacion }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="lote">
+          <th mat-header-cell *matHeaderCellDef class="font-bold">Lote</th>
+          <td mat-cell *matCellDef="let row" class="font-medium">{{ row.lote }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="acciones">
+          <th mat-header-cell *matHeaderCellDef class="text-right"></th>
+          <td mat-cell *matCellDef="let row" class="text-right whitespace-nowrap">
+            <button mat-button color="warn" type="button"
+              class="px-3 py-1 rounded-lg hover:bg-red-50 text-red-600 font-semibold text-xs"
+              [disabled]="eliminandoId === row.id"
+              (click)="eliminarReserva(row)">
+              <mat-icon svgIcon="heroicons_solid:trash" class="icon-size-5 text-red-600 mr-1.5"></mat-icon>
+              <span>Eliminar Reserva</span>
+            </button>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+
+        <tr class="mat-row" *matNoDataRow>
+          <td class="mat-cell text-center py-6 text-xs text-gray-500" [attr.colspan]="displayedColumns.length">
+            No hay reservas activas para esta pieza.
+          </td>
+        </tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div mat-dialog-actions align="end" class="gap-2 px-6 pb-4">
+  <button mat-flat-button color="primary" type="button" (click)="cerrar()">Cerrar</button>
+</div>

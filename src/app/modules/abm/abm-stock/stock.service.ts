@@ -1,8 +1,14 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
+import { Observable, of } from 'rxjs';
+import { delay } from 'rxjs/operators';
 import { environment } from 'environments/environment';
-import { IStockPiezaResponse, IStockMovimientoResponse, IStockPiezaResumenResponse } from './models/stock.model';
+import {
+  IStockPiezaResponse,
+  IStockMovimientoResponse,
+  IStockPiezaResumenResponse,
+  IStockReservasResponse,
+} from './models/stock.model';
 
 import { TableDataService } from 'app/shared/services/table-data.service';
 
@@ -54,5 +60,15 @@ export class StockService {
     asignaciones: { idPiezaStockLote: number; cantidad: number }[];
   }): Observable<any> {
     return this.http.post<any>(`${this.baseUrl}pieza/stock/movimiento/egreso/manual`, payload);
+  }
+
+  getReservasPieza(idPieza: number): Observable<IStockReservasResponse> {
+    // return this.http.get<IStockReservasResponse>(`${this.baseUrl}pieza/stock/reservas/${idPieza}`);
+    return this.http.get<IStockReservasResponse>('assets/mocks/mock-stock-reservas.json');
+  }
+
+  eliminarReserva(idReserva: number): Observable<{ status: string }> {
+    // return this.http.delete<{ status: string }>(`${this.baseUrl}pieza/stock/reservas/${idReserva}`);
+    return of({ status: 'OK' }).pipe(delay(200));
   }
 }

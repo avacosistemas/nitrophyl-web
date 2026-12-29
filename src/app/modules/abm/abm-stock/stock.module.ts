@@ -22,9 +22,15 @@ import { StockRoutingModule } from './stock-routing.module';
 import { StockConsultaComponent } from './components/stock-consulta/stock-consulta.component';
 import { StockMovimientosComponent } from './components/stock-movimientos/stock-movimientos.component';
 import { StockMovimientoModalComponent } from './components/stock-consulta/stock-movimiento-modal/stock-movimiento-modal.component';
+import { StockReservasModalComponent } from './components/stock-consulta/stock-reservas-modal/stock-reservas-modal.component';
 
 @NgModule({
-  declarations: [StockConsultaComponent, StockMovimientosComponent, StockMovimientoModalComponent],
+  declarations: [
+    StockConsultaComponent,
+    StockMovimientosComponent,
+    StockMovimientoModalComponent,
+    StockReservasModalComponent,
+  ],
   imports: [
     CommonModule,
     ReactiveFormsModule,
