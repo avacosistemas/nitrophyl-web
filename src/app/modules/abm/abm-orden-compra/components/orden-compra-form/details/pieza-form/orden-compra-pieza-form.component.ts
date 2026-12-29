@@ -308,9 +308,10 @@ export class OrdenCompraPiezaFormComponent implements OnInit, OnDestroy {
 
         this._notification.showSuccess(`Pieza agregada al listado`);
 
-        this.resetItemForm(continueAdding);
+        this.resetItemForm(false);
 
         if (continueAdding) {
+            this.piezaAutocompleteTrigger?.closePanel();
             this.piezaForm.patchValue({ pieza: p.pieza, soloDelCliente: p.soloDelCliente });
             this.onPiezaSelected({ option: { value: p.pieza } });
         }

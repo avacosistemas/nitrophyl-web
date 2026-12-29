@@ -75,6 +75,14 @@ export class AbmOrdenCompraService {
         return this.http.post<any>(`${this.apiUrl}/cancelar/${id}`, { observaciones });
     }
 
+    getStockDisponible(idPieza: number): Observable<any> {
+        return this.http.get<any>(`${environment.server}ordenFabricacion/stockDisponible/${idPieza}`);
+    }
+
+    asignarStock(idOrdenFabricacion: number, asignacion: { idPiezaStockLote: number; cantidad: number; observaciones: string }): Observable<any> {
+        return this.http.post<any>(`${environment.server}ordenFabricacion/${idOrdenFabricacion}/asignarStock`, asignacion);
+    }
+
     deleteOrdenCompra(id: number): Observable<any> {
         return this.http.delete<any>(`${this.apiUrl}/${id}`);
     }
@@ -91,12 +99,20 @@ export class AbmOrdenCompraService {
         return this.http.delete<any>(`${environment.server}ordenCompraDetalle/${id}`);
     }
 
+    cancelarOrdenCompraDetalle(id: number, motivo: string): Observable<any> {
+        return this.http.post<any>(`${environment.server}ordenCompraDetalle/${id}/cancelar`, { motivo });
+    }
+
     createOrdenCompraDetallePedido(dto: any): Observable<any> {
         return this.http.post<any>(`${environment.server}ordenCompraDetallePedido`, dto);
     }
 
     updateOrdenCompraDetallePedido(id: number, dto: any): Observable<any> {
         return this.http.put<any>(`${environment.server}ordenCompraDetallePedido/${id}`, dto);
+    }
+
+    modificarCantidadPedido(id: number, cantidad: number, motivo: string): Observable<any> {
+        return this.http.put<any>(`${environment.server}ordenCompraDetallePedido/${id}/cantidad`, { cantidad, motivo });
     }
 
     deleteOrdenCompraDetallePedido(id: number): Observable<any> {

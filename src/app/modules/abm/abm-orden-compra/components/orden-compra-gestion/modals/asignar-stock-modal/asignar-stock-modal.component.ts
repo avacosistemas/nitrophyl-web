@@ -3,19 +3,21 @@ import { FormControl, Validators } from '@angular/forms';
 import { MatAutocompleteSelectedEvent, MatAutocompleteTrigger } from '@angular/material/autocomplete';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
-import { LotService } from 'app/modules/abm/abm-lots/lot.service';
+import { AbmOrdenCompraService } from '../../../../abm-orden-compra.service';
 import { NotificationService } from 'app/shared/services/notification.service';
 
-export interface ILoteItem {
-    id?: number;
-    nombre: string;
-    codigo?: string;
+export interface IStockDisponibleItem {
+    idPiezaStockLote: number;
+    firmaLotes: string;
     cantidadDisponible: number;
+    lotesOrigen: Array<{ id: number; nroLote: string; estado: string }>;
 }
 
-export interface ILoteAsignadoItem {
-    idLote?: number;
-    lote: string;
+export interface IStockAsignadoItem {
+    idPiezaStockLote: number;
+    idOrdenFabricacion: number;
+    entrega: string;
+    grupoLotes: string;
     disponible: number;
     cantidadAsignada: number;
 }
@@ -30,25 +32,27 @@ export class AsignarStockModalComponent implements OnInit, OnDestroy {
 
     isLoading = false;
     loteCtrl = new FormControl('');
+    entregaCtrl = new FormControl(null, Validators.required);
     cantidadCtrl = new FormControl(null, [Validators.min(1)]);
+    observacionesCtrl = new FormControl('', [Validators.required, Validators.minLength(5)]);
 
-    allLotes: ILoteItem[] = [];
-    filteredLotes: ILoteItem[] = [];
-    selectedLote: ILoteItem | null = null;
+    allGrupos: IStockDisponibleItem[] = [];
+    filteredGrupos: IStockDisponibleItem[] = [];
+    selectedGrupo: IStockDisponibleItem | null = null;
+    asignaciones: IStockAsignadoItem[] = [];
 
-    lotesAsignados: ILoteAsignadoItem[] = [];
-    displayedColumns: string[] = ['lote', 'disponible', 'cantidadAsignada', 'acciones'];
+    displayedColumns: string[] = ['entrega', 'lotes', 'disponible', 'cantidadAsignada', 'acciones'];
 
     private _destroy$ = new Subject<void>();
 
     constructor(
-        private _lotService: LotService,
+        private _ordenCompraService: AbmOrdenCompraService,
         private _notification: NotificationService,
         private _cdr: ChangeDetectorRef
     ) {}
 
     ngOnInit(): void {
-        this.loadLotes();
+        this.loadStockDisponible();
         this.setupFilter();
     }
 
@@ -57,146 +61,145 @@ export class AsignarStockModalComponent implements OnInit, OnDestroy {
         this._destroy$.complete();
     }
 
-    loadLotes(): void {
+    get entregasDisponibles(): any[] {
+        return (this.item?.batches || []).filter((batch: any) => !!batch.idOrdenFabricacion);
+    }
+
+    loadStockDisponible(): void {
+        if (!this.item?.idPieza) {
+            this._notification.showError('No se encontró la pieza para consultar stock.');
+            return;
+        }
+
         this.isLoading = true;
-        this._lotService.getLotes().pipe(takeUntil(this._destroy$)).subscribe({
+        this._ordenCompraService.getStockDisponible(this.item.idPieza).pipe(takeUntil(this._destroy$)).subscribe({
             next: (res) => {
                 this.isLoading = false;
-                const data = res?.data || [];
-                if (Array.isArray(data) && data.length > 0) {
-                    this.allLotes = data.map((l: any, idx: number) => ({
-                        id: l.id || idx + 1,
-                        nombre: l.nombre || l.codigo || `LOTE-${idx + 1}`,
-                        codigo: l.codigo || l.nombre,
-                        cantidadDisponible: (l as any).cantidad || (l as any).stockFisico || 50
-                    }));
-                } else {
-                    this.allLotes = [
-                        { id: 1, nombre: 'C3434', codigo: 'C3434', cantidadDisponible: 50 },
-                        { id: 2, nombre: 'L1264', codigo: 'L1264', cantidadDisponible: 50 },
-                        { id: 3, nombre: 'L2301', codigo: 'L2301', cantidadDisponible: 50 },
-                        { id: 4, nombre: 'L3068', codigo: 'L3068', cantidadDisponible: 50 },
-                        { id: 5, nombre: 'L3378', codigo: 'L3378', cantidadDisponible: 50 },
-                        { id: 6, nombre: 'L3574', codigo: 'L3574', cantidadDisponible: 50 },
-                        { id: 7, nombre: 'M0001', codigo: 'M0001', cantidadDisponible: 50 }
-                    ];
-                }
-                this.filterLotes('');
+                this.allGrupos = (res?.data || []).filter((grupo: IStockDisponibleItem) =>
+                    grupo.idPiezaStockLote && grupo.cantidadDisponible > 0);
+                this.filterGrupos('');
                 this._cdr.detectChanges();
             },
-            error: () => {
+            error: (err) => {
                 this.isLoading = false;
-                this.allLotes = [
-                    { id: 1, nombre: 'C3434', codigo: 'C3434', cantidadDisponible: 50 },
-                    { id: 2, nombre: 'L1264', codigo: 'L1264', cantidadDisponible: 50 },
-                    { id: 3, nombre: 'L2301', codigo: 'L2301', cantidadDisponible: 50 }
-                ];
-                this.filterLotes('');
+                this.allGrupos = [];
+                this.filterGrupos('');
+                this._notification.showError(err.error?.message || 'No se pudo cargar el stock disponible.');
                 this._cdr.detectChanges();
             }
         });
     }
 
     private setupFilter(): void {
-        this.loteCtrl.valueChanges.pipe(takeUntil(this._destroy$)).subscribe(val => {
-            const query = typeof val === 'string' ? val : (val?.nombre || '');
-            this.filterLotes(query);
-            if (typeof val === 'string' && (!this.selectedLote || this.selectedLote.nombre !== val)) {
-                this.selectedLote = null;
+        this.loteCtrl.valueChanges.pipe(takeUntil(this._destroy$)).subscribe(value => {
+            const query = typeof value === 'string' ? value : (value?.firmaLotes || '');
+            this.filterGrupos(query);
+            if (typeof value === 'string' && (!this.selectedGrupo || this.selectedGrupo.firmaLotes !== value)) {
+                this.selectedGrupo = null;
             }
         });
     }
 
-    private filterLotes(search: string): void {
+    private filterGrupos(search: string): void {
         const term = (search || '').trim().toLowerCase();
         if (!term) {
-            this.filteredLotes = this.allLotes.slice(0, 50);
-        } else {
-            this.filteredLotes = this.allLotes
-                .filter(l => (l.nombre && l.nombre.toLowerCase().includes(term)) || (l.codigo && l.codigo.toLowerCase().includes(term)))
-                .slice(0, 50);
+            this.filteredGrupos = this.allGrupos.slice(0, 50);
+            return;
         }
+        this.filteredGrupos = this.allGrupos.filter(grupo =>
+            (grupo.firmaLotes || '').toLowerCase().includes(term)
+            || (grupo.lotesOrigen || []).some(lote => (lote.nroLote || '').toLowerCase().includes(term))
+        ).slice(0, 50);
     }
 
-    displayLote(lote: ILoteItem): string {
-        return lote ? (lote.nombre || lote.codigo || '') : '';
+    displayGrupo(grupo: IStockDisponibleItem): string {
+        return grupo?.firmaLotes || '';
     }
 
-    onLoteSelected(event: MatAutocompleteSelectedEvent): void {
-        this.selectedLote = event.option.value;
-        if (this.selectedLote && (!this.cantidadCtrl.value || this.cantidadCtrl.value <= 0)) {
+    onGrupoSelected(event: MatAutocompleteSelectedEvent): void {
+        this.selectedGrupo = event.option.value;
+        if (this.selectedGrupo && (!this.cantidadCtrl.value || this.cantidadCtrl.value <= 0)) {
             this.cantidadCtrl.setValue(1);
         }
     }
 
-    clearLoteSelection(): void {
+    clearGrupoSelection(): void {
         this.loteCtrl.setValue('');
-        this.selectedLote = null;
+        this.selectedGrupo = null;
         this.cantidadCtrl.setValue(null);
     }
 
-    openLotePanel(): void {
-        if (this.loteTrigger) {
-            this.loteTrigger.openPanel();
-        }
+    openGrupoPanel(): void {
+        this.loteTrigger?.openPanel();
     }
 
-    canAddLote(): boolean {
-        const cant = Number(this.cantidadCtrl.value);
-        return !!this.selectedLote && cant > 0 && cant <= this.selectedLote.cantidadDisponible;
+    canAddAsignacion(): boolean {
+        const grupo = this.selectedGrupo;
+        const entrega = this.entregaCtrl.value;
+        const cantidad = Number(this.cantidadCtrl.value);
+        return !!grupo && !!entrega?.idOrdenFabricacion && cantidad > 0
+            && this.getCantidadYaAsignada(grupo.idPiezaStockLote) + cantidad <= grupo.cantidadDisponible;
     }
 
-    agregarLoteAsignado(): void {
-        if (!this.selectedLote) return;
-        const cant = Number(this.cantidadCtrl.value);
-        if (cant <= 0) {
-            this._notification.showError('La cantidad debe ser mayor a 0');
+    agregarAsignacion(): void {
+        const grupo = this.selectedGrupo;
+        const entrega = this.entregaCtrl.value;
+        const cantidad = Number(this.cantidadCtrl.value);
+        if (!grupo || !entrega?.idOrdenFabricacion) return;
+        if (cantidad <= 0) {
+            this._notification.showError('La cantidad debe ser mayor a cero.');
             return;
         }
-        if (cant > this.selectedLote.cantidadDisponible) {
-            this._notification.showError(`La cantidad supera el disponible (${this.selectedLote.cantidadDisponible})`);
+        if (this.getCantidadYaAsignada(grupo.idPiezaStockLote) + cantidad > grupo.cantidadDisponible) {
+            this._notification.showError(`La asignación total supera el disponible (${grupo.cantidadDisponible}).`);
             return;
         }
 
-        const existing = this.lotesAsignados.find(l => l.lote === this.selectedLote!.nombre);
+        const entregaLabel = `${entrega.fechaEntrega} · ${entrega.cantidadSolicitada} unidades`;
+        const existing = this.asignaciones.find(asignacion =>
+            asignacion.idPiezaStockLote === grupo.idPiezaStockLote
+            && asignacion.idOrdenFabricacion === entrega.idOrdenFabricacion);
         if (existing) {
-            if (existing.cantidadAsignada + cant > this.selectedLote.cantidadDisponible) {
-                this._notification.showError(`El total para este lote superaría el disponible (${this.selectedLote.cantidadDisponible})`);
-                return;
-            }
-            existing.cantidadAsignada += cant;
+            existing.cantidadAsignada += cantidad;
         } else {
-            this.lotesAsignados.push({
-                idLote: this.selectedLote.id,
-                lote: this.selectedLote.nombre,
-                disponible: this.selectedLote.cantidadDisponible,
-                cantidadAsignada: cant
+            this.asignaciones.push({
+                idPiezaStockLote: grupo.idPiezaStockLote,
+                idOrdenFabricacion: entrega.idOrdenFabricacion,
+                entrega: entregaLabel,
+                grupoLotes: grupo.firmaLotes,
+                disponible: grupo.cantidadDisponible,
+                cantidadAsignada: cantidad
             });
         }
-
-        this.lotesAsignados = [...this.lotesAsignados];
-        this.clearLoteSelection();
+        this.asignaciones = [...this.asignaciones];
+        this.clearGrupoSelection();
         this._cdr.detectChanges();
     }
 
-    quitarLoteAsignado(index: number): void {
-        this.lotesAsignados.splice(index, 1);
-        this.lotesAsignados = [...this.lotesAsignados];
+    private getCantidadYaAsignada(idGrupo: number): number {
+        return this.asignaciones
+            .filter(asignacion => asignacion.idPiezaStockLote === idGrupo)
+            .reduce((total, asignacion) => total + asignacion.cantidadAsignada, 0);
+    }
+
+    quitarAsignacion(index: number): void {
+        this.asignaciones.splice(index, 1);
+        this.asignaciones = [...this.asignaciones];
         this._cdr.detectChanges();
     }
 
     getTotalAsignado(): number {
-        return this.lotesAsignados.reduce((acc, curr) => acc + curr.cantidadAsignada, 0);
+        return this.asignaciones.reduce((total, asignacion) => total + asignacion.cantidadAsignada, 0);
     }
 
     getValue(): any {
-        if (this.lotesAsignados.length === 0) {
+        if (this.asignaciones.length === 0 || this.observacionesCtrl.invalid) {
+            this.observacionesCtrl.markAsTouched();
             return null;
         }
-
         return {
-            item: this.item,
-            asignaciones: this.lotesAsignados,
+            asignaciones: this.asignaciones,
+            observaciones: this.observacionesCtrl.value.trim(),
             totalAsignado: this.getTotalAsignado()
         };
     }
